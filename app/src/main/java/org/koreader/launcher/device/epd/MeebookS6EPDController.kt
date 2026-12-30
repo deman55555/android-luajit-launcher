@@ -1,10 +1,12 @@
 /* Experimental EPD controller for the Meebook S6 (haoqing/s6, Rockchip RK3326).
  *
- * This second pilot enables all refresh modes after the first on-device test
- * confirmed that View.requestEpdMode(EPD_FULL) works on the S6. It probes the
- * legacy Rockchip EPD API once and becomes a no-op if the framework does not
- * expose it. It is intentionally independent of RK3026EPDController so it
- * cannot change refresh handling on other devices.
+ * This third pilot maps full and partial refreshes to the GL16 waveform
+ * variants exposed by the S6 framework. EPD_A2 and EPD_AUTO remain available
+ * for fast and UI updates. If a GL16 variant is absent, the legacy EPD_FULL or
+ * EPD_PART name is used instead. The controller probes the legacy Rockchip EPD
+ * API once and becomes a no-op if the framework does not expose it. It is
+ * intentionally independent of RK3026EPDController so it cannot change
+ * refresh handling on other devices.
  *
  * KOReader passes epdMode == null for the six-argument einkUpdate() path, so
  * setEpdMode() resolves the mode name from the numeric waveform instead of
@@ -64,10 +66,14 @@ class MeebookS6EPDController : EPDInterface {
                             x: Int, y: Int, width: Int, height: Int, epdMode: String?)
     {
         val requested = epdMode?.trim()?.uppercase(Locale.US)
-        val modeName = if (requested != null && requested in EPD_MODES) {
-            requested
-        } else {
-            modeNameForWaveform(mode)
+        val modeName = when (requested) {
+            "EPD_FULL" -> "EPD_FULL_GL16"
+            "EPD_PART" -> "EPD_PART_GL16"
+            "EPD_FULL_GL16" -> "EPD_FULL_GL16"
+            "EPD_PART_GL16" -> "EPD_PART_GL16"
+            "EPD_A2" -> "EPD_A2"
+            "EPD_AUTO" -> "EPD_AUTO"
+            else -> modeNameForWaveform(mode)
         }
         val api = legacyApi
         if (api == null) {
@@ -80,14 +86,16 @@ class MeebookS6EPDController : EPDInterface {
         Log.v(TAG, String.format(Locale.US,
             "Meebook S6: requesting %s (mode=%d, epdMode=%s)", modeName, mode, epdMode))
         try {
-            val constant = api.enumClass.enumConstants
-                ?.firstOrNull { it.name == modeName }
+            val constant = resolveConstant(api, modeName)
             if (constant == null) {
                 Log.e(TAG, "Meebook S6: EINK_MODE.$modeName is missing; refresh dropped")
                 return
             }
+            if (constant.name != modeName) {
+                Log.w(TAG, "Meebook S6: EINK_MODE.$modeName is missing; using ${constant.name}")
+            }
             api.method.invoke(targetView, constant, true)
-            Log.v(TAG, "Meebook S6: requestEpdMode($modeName) returned")
+            Log.v(TAG, "Meebook S6: requestEpdMode(${constant.name}) returned")
         } catch (e: InvocationTargetException) {
             Log.e(TAG, "Meebook S6: requestEpdMode($modeName) threw", e.cause ?: e)
         } catch (e: Exception) {
@@ -102,10 +110,10 @@ class MeebookS6EPDController : EPDInterface {
 
     private fun modeNameForWaveform(mode: Int): String {
         return when (mode) {
-            EINK_MODE_PARTIAL -> "EPD_PART"
+            EINK_MODE_PARTIAL -> "EPD_PART_GL16"
             EINK_MODE_FAST -> "EPD_A2"
             EINK_MODE_FULL_UI -> "EPD_AUTO"
-            else -> "EPD_FULL"
+            else -> "EPD_FULL_GL16"
         }
     }
 
@@ -119,10 +127,16 @@ class MeebookS6EPDController : EPDInterface {
         private const val EINK_MODE_PARTIAL_UI = 4
         private const val EINK_WAVEFORM_DELAY = 0
 
-        private val EPD_MODES = setOf(
-            "EPD_FULL", "EPD_PART", "EPD_A2", "EPD_AUTO",
-            "EPD_FULL_GL16", "EPD_PART_GL16",
-        )
+        private fun resolveConstant(api: LegacyApi, modeName: String): Enum<*>? {
+            val constants = api.enumClass.enumConstants ?: return null
+            val fallback = when (modeName) {
+                "EPD_FULL_GL16" -> "EPD_FULL"
+                "EPD_PART_GL16" -> "EPD_PART"
+                else -> null
+            }
+            return constants.firstOrNull { it.name == modeName }
+                ?: fallback?.let { name -> constants.firstOrNull { it.name == name } }
+        }
 
         @Suppress("UNCHECKED_CAST")
         private fun resolveLegacyApi(): LegacyApi? {
