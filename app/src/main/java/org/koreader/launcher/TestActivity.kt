@@ -227,6 +227,7 @@ class TestActivity: AppCompatActivity() {
                             driver.setEpdMode(v, -2147483644, 50, 0, 0, size.x, size.y, null)
                           "Onyx/Qualcomm" ->
                             driver.setEpdMode(v, 98, 50, 0, 0, size.x, size.y, null)
+                          else -> {}
                         }
                     }
 
