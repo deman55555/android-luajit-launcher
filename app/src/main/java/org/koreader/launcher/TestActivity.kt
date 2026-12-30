@@ -79,7 +79,13 @@ class TestActivity: AppCompatActivity() {
         epdMap["Nook GL4 Plus"] = NookEmperorEPDController()
         epdMap["Onyx/Qualcomm"] = OnyxEPDController()
         epdMap["Onyx RK31XX"] = OnyxRK31XXEPDController()
-        epdMap["Meebook S6"] = MeebookS6EPDController()
+        val meebookS6 = MeebookS6EPDController()
+        epdMap["Meebook S6: EPD_FULL"] = meebookS6
+        epdMap["Meebook S6: EPD_PART"] = meebookS6
+        epdMap["Meebook S6: EPD_A2"] = meebookS6
+        epdMap["Meebook S6: EPD_AUTO"] = meebookS6
+        epdMap["Meebook S6: EPD_FULL_GL16"] = meebookS6
+        epdMap["Meebook S6: EPD_PART_GL16"] = meebookS6
         epdMap["Rockchip RK3026"] = RK3026EPDController()
         epdMap["Rockchip RK3368"] = RK3368EPDController()
         epdMap["Rockchip RK3566"] = RK3566EPDController()
@@ -224,10 +230,29 @@ class TestActivity: AppCompatActivity() {
                         }
                     }
 
-                    "Meebook S6" -> {
-                        // Mirror KOReader's six-argument path: epdMode is null here.
-                        driver.setEpdMode(v, driver.getWaveformFull(),
-                            0, 0, 0, 0, 0, null)
+                    "Meebook S6: EPD_FULL",
+                    "Meebook S6: EPD_PART",
+                    "Meebook S6: EPD_A2",
+                    "Meebook S6: EPD_AUTO",
+                    "Meebook S6: EPD_FULL_GL16",
+                    "Meebook S6: EPD_PART_GL16" -> {
+                        val modeName = id.substringAfter(": ")
+                        val mode = when (modeName) {
+                            "EPD_FULL" -> 1
+                            "EPD_PART" -> 2
+                            "EPD_A2" -> 3
+                            "EPD_AUTO" -> 4
+                            else -> 0
+                        }
+                        // Change the screen content so the mode effect is visible.
+                        binding.currentState.append("Meebook S6 test: $modeName\n")
+                        // Let Android draw the new text first, then request the mode.
+                        v.postDelayed({
+                            // Standard modes use the six-argument/null path;
+                            // GL16 variants use the explicit-name path.
+                            driver.setEpdMode(v, mode, 0, 0, 0, 0, 0,
+                                if (mode == 0) modeName else null)
+                        }, 300)
                     }
 
                     "Lenovo Smart Paper",

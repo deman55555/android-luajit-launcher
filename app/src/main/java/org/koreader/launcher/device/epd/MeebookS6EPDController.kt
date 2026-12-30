@@ -1,9 +1,10 @@
 /* Experimental EPD controller for the Meebook S6 (haoqing/s6, Rockchip RK3326).
  *
- * This pilot checks whether the S6 framework exposes the legacy Rockchip EPD
- * API in android.view.View. It probes that API once and becomes a no-op if
- * the framework does not expose it. It is intentionally independent of
- * RK3026EPDController so it cannot change refresh handling on other devices.
+ * This second pilot enables all refresh modes after the first on-device test
+ * confirmed that View.requestEpdMode(EPD_FULL) works on the S6. It probes the
+ * legacy Rockchip EPD API once and becomes a no-op if the framework does not
+ * expose it. It is intentionally independent of RK3026EPDController so it
+ * cannot change refresh handling on other devices.
  *
  * KOReader passes epdMode == null for the six-argument einkUpdate() path, so
  * setEpdMode() resolves the mode name from the numeric waveform instead of
@@ -38,7 +39,7 @@ class MeebookS6EPDController : EPDInterface {
 
     override fun getPlatform(): String = if (legacyApi != null) "rockchip" else "none"
 
-    override fun getMode(): String = if (legacyApi != null) "full-only" else "none"
+    override fun getMode(): String = if (legacyApi != null) "all" else "none"
 
     override fun getWaveformFull(): Int = EINK_MODE_FULL
 
@@ -118,7 +119,10 @@ class MeebookS6EPDController : EPDInterface {
         private const val EINK_MODE_PARTIAL_UI = 4
         private const val EINK_WAVEFORM_DELAY = 0
 
-        private val EPD_MODES = setOf("EPD_FULL", "EPD_PART", "EPD_A2", "EPD_AUTO")
+        private val EPD_MODES = setOf(
+            "EPD_FULL", "EPD_PART", "EPD_A2", "EPD_AUTO",
+            "EPD_FULL_GL16", "EPD_PART_GL16",
+        )
 
         @Suppress("UNCHECKED_CAST")
         private fun resolveLegacyApi(): LegacyApi? {
